@@ -22,6 +22,16 @@ kubectl --context itmo-labs -n lab3 port-forward svc/nextcloud 18093:80
 
 Nextcloud открывается на `http://127.0.0.1:18093`. Данные для входа лежат в `nextcloud-secret` в `config.yaml`. Это учебные значения.
 
+## Проверка запуска
+
+Оба пода в состоянии `1/1 Running`. У Nextcloud и PostgreSQL свои Service, ConfigMap и Secret.
+
+![Вывод kubectl get с подами и ресурсами](screenshots/resources.png)
+
+В `kubectl describe` видны три пробы Nextcloud и подключение настроек через `envFrom`.
+
+![Пробы и источники переменных Nextcloud](screenshots/probes.png)
+
 ![Вход в Nextcloud](screenshots/nextcloud-login.png)
 
 ![Файлы после входа](screenshots/nextcloud-files.png)
@@ -45,7 +55,9 @@ kubectl --context itmo-labs -n lab3 scale deployment/postgres --replicas=1
 | 0 реплик | Под PostgreSQL удалился. Nextcloud остался `Running` без перезапусков, но готовых контейнеров стало `0/1`. Readiness получила `HTTP 500`, а запрос через `port-forward` закончился по таймауту. |
 | Снова 1 реплика | Новый под PostgreSQL стал готов, но в базе было 0 таблиц. Nextcloud по-прежнему не проходил readiness, страница входа вернула `HTTP 500`. |
 
-![Ошибка входа после возврата PostgreSQL](screenshots/nextcloud-after-scale.png)
+Опыт повторён в отдельном namespace с теми же манифестами. В выводе видно, как менялись поды и число таблиц до и после пересоздания PostgreSQL.
+
+![Вывод kubectl и psql при масштабировании PostgreSQL](screenshots/postgres-scale.png)
 
 Том `emptyDir` живёт столько же, сколько под. При уменьшении числа реплик до нуля Kubernetes удалил старый под вместе с его томом. Новый PostgreSQL начал с пустой базы. Nextcloud оставался запущен и пытался использовать настройки от предыдущей установки. Чтобы сохранить данные при замене пода, нужен постоянный том через PVC.
 
