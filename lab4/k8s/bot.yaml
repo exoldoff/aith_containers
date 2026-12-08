@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bot
+  labels:
+    app.kubernetes.io/part-of: neurovisya
+    app.kubernetes.io/component: bot
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: bot
+  template:
+    metadata:
+      labels:
+        app: bot
+        app.kubernetes.io/part-of: neurovisya
+        app.kubernetes.io/component: bot
+    spec:
+      initContainers:
+        - name: init
+          image: neurovisya-lab2:local
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: bot-config
+            - secretRef:
+                name: bot-database
+          command: ["sh", "-ec"]
+          args:
+            - |
+              attempts=0
+              until python -c 'import socket; socket.create_connection(("postgres", 5432), timeout=2).close()' 2>/dev/null; do
+                attempts=$((attempts + 1))
+                if [ "$attempts" -ge 60 ]; then
+                  echo "PostgreSQL не ответил на postgres:5432" >&2
+                  exit 1
+                fi
+                sleep 2
+              done
+              echo "Service postgres:5432 доступен"
+              alembic upgrade head
+              python import_questions.py
+      containers:
+        - name: bot
+          image: neurovisya-lab2:local
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: bot-config
+            - secretRef:
+                name: bot-database
+            - secretRef:
+                name: bot-telegram
