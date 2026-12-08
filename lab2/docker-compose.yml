@@ -1,0 +1,56 @@
+name: neurovisya-lab2
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: ${COMPOSE_PROJECT_NAME}-db
+    env_file: .env
+    ports:
+      - "127.0.0.1:${NEUROVISYA_DB_PORT}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks: [lab_net]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+
+  init:
+    image: neurovisya-lab2:local
+    pull_policy: never
+    container_name: ${COMPOSE_PROJECT_NAME}-init
+    env_file: .env
+    command: ["sh", "-ec", "alembic upgrade head && python import_questions.py"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+    networks: [lab_net]
+
+  bot:
+    build:
+      context: ${NEUROVISYA_SOURCE:-.source}
+      dockerfile: ../Dockerfile
+    image: neurovisya-lab2:local
+    container_name: ${COMPOSE_PROJECT_NAME}-bot
+    env_file:
+      - .env
+      - path: .env.local
+        required: false
+    depends_on:
+      init:
+        condition: service_completed_successfully
+    networks: [lab_net]
+
+networks:
+  lab_net:
+    driver: bridge
+
+volumes:
+  postgres_data:
