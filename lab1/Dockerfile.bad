@@ -1,0 +1,14 @@
+FROM python:3.12-bookworm
+
+WORKDIR /app
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    DATABASE_BACKEND=sqlite \
+    DATABASE_PATH=/state/bot.sqlite3 \
+    QUESTIONS_CSV_PATH=/app/questions.csv
+
+COPY . .
+RUN python -m pip install --no-cache-dir -r requirements.txt -c requirements-production.constraints.txt
+RUN mkdir /state
+
+CMD ["python", "app.py"]
